@@ -19,12 +19,16 @@ enum Action {
 }
 
 public class NoteCanvasView extends View {
+    public static final float MIN_ZOOM = 0.25f;
+    public static final float MAX_ZOOM = 4.0f;
+
     private Paint paint;
 
     private List<Stroke> strokes;
     private Stroke currStroke = null;
 
     private NoteCanvasSettings settings;
+    private boolean showDebugInfo = false;
     private Point startOffset, startPanPoint;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private Point lastFocus;
@@ -45,6 +49,31 @@ public class NoteCanvasView extends View {
         initScaleDetector(context);
     }
 
+    public NoteCanvasSettings getSettings() {
+        return settings;
+    }
+
+    public boolean isShowDebugInfo() {
+        return showDebugInfo;
+    }
+
+    public void setShowDebugInfo(boolean showDebugInfo) {
+        this.showDebugInfo = showDebugInfo;
+        invalidate();
+    }
+
+    public void resetView() {
+        settings.getOffset().setPos(0f, 0f);
+        settings.setZoom(1.0f);
+        invalidate();
+    }
+
+    public void clearStrokes() {
+        strokes.clear();
+        currStroke = null;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -55,7 +84,9 @@ public class NoteCanvasView extends View {
         canvas.scale(1 / settings.getZoom(), 1 / settings.getZoom());
         canvas.translate(-settings.getOffset().getX(), -settings.getOffset().getY());
 
-        drawDebug(canvas);
+        if (showDebugInfo) {
+            drawDebug(canvas);
+        }
 
         postInvalidateOnAnimation();
     }
@@ -195,8 +226,8 @@ public class NoteCanvasView extends View {
                         float oldZoom = settings.getZoom();
 
                         float newZoom = oldZoom * detector.getScaleFactor();
-                        newZoom = Math.max(newZoom, 0.25f);
-                        newZoom = Math.min(newZoom, 4.0f);
+                        newZoom = Math.max(newZoom, MIN_ZOOM);
+                        newZoom = Math.min(newZoom, MAX_ZOOM);
 
                         float scale = newZoom / oldZoom;
 

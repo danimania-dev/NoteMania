@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">NoteMania</string>
+    <string name="thickness_dp_format">%1$ddp</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_show_debug">Show debug info</string>
+    <string name="settings_reset_view">Reset view</string>
+    <string name="settings_clear_canvas">Clear canvas</string>
+    <string name="settings_close">Close</string>
 </resources>
