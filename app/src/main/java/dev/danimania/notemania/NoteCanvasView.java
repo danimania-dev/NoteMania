@@ -6,11 +6,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
-
-import androidx.annotation.Nullable;
-
-import org.w3c.dom.Attr;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +26,10 @@ public class NoteCanvasView extends View {
 
     private NoteCanvasSettings settings;
     private Point startOffset, startPanPoint;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
+    private Point lastFocus;
+
+    private ScaleGestureDetector scaleDetector;
 
     private float density = getResources().getDisplayMetrics().density;
 
@@ -40,6 +41,8 @@ public class NoteCanvasView extends View {
         strokes = new ArrayList<>();
 
         settings = new NoteCanvasSettings(Color.RED, 10.0f);
+
+        initScaleDetector(context);
     }
 
     @Override
@@ -47,9 +50,11 @@ public class NoteCanvasView extends View {
         super.onDraw(canvas);
 
         canvas.translate(settings.getOffset().getX(), settings.getOffset().getY());
+        canvas.scale(settings.getZoom(), settings.getZoom());
         drawStrokes(canvas);
-
+        canvas.scale(1 / settings.getZoom(), 1 / settings.getZoom());
         canvas.translate(-settings.getOffset().getX(), -settings.getOffset().getY());
+
         drawDebug(canvas);
 
         postInvalidateOnAnimation();
@@ -68,15 +73,24 @@ public class NoteCanvasView extends View {
         paint.setColor(Color.BLACK);
         paint.setTextSize(40.0f);
         paint.setStyle(Paint.Style.FILL);
-        canvas.drawText("Offset: " + settings.getOffset().getX() + ", " + settings.getOffset().getY(), 50, 50, paint);
+
+        String[] debugText = {
+                "Offset: " + settings.getOffset().getX() + ", " + settings.getOffset().getY(),
+                "Zoom: " + settings.getZoom(),
+        };
+
+        for (int i = 0; i < debugText.length; i++) {
+            canvas.drawText(debugText[i], 50, 50 + i * 60, paint);
+        }
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        float x = event.getX();
-        float y = event.getY();
-        Point currPoint = new Point(x, y);
-        int toolType = event.getToolType(event.getActionIndex());
+        scaleDetector.onTouchEvent(event);
+
+        int action = event.getActionMasked();
+        int actionIndex = event.getActionIndex();
+        int toolType = event.getToolType(actionIndex);
 
         // TODO: Mejorar
         Action currAction = Action.PAN;
@@ -86,35 +100,125 @@ public class NoteCanvasView extends View {
             currAction = Action.DRAW;
         }
 
-        Point currPointReal = currPoint.minus(settings.getOffset());
 
-        switch (event.getAction()) {
-            case MotionEvent.ACTION_DOWN:
+        switch (action) {
+            case MotionEvent.ACTION_DOWN: {
+                activePointerId = event.getPointerId(0);
+
+                Point currPoint = new Point(event.getX(0), event.getY(0));
+
                 if (currAction == Action.DRAW) {
-                    currStroke = new Stroke(currPointReal, settings.getThicknessDp(), settings.getCurrentColor());
+                    Point realPoint = screenToCanvas(currPoint);
+                    currStroke = new Stroke(realPoint, settings.getThicknessDp(), settings.getCurrentColor());
                     strokes.add(currStroke);
-                } else if (currAction == Action.PAN) {
+                } else if (!scaleDetector.isInProgress()) {
                     startPanPoint = currPoint.copy();
                     startOffset = settings.getOffset().copy();
                 }
                 return true;
+            }
 
-            case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                startPanPoint = null;
+                startOffset = null;
+                return true;
+            }
+
+            case MotionEvent.ACTION_MOVE: {
+                int pointerIndex = event.findPointerIndex(activePointerId);
+                if (pointerIndex == -1) break;
+
+                Point currPoint = new Point(event.getX(pointerIndex), event.getY(pointerIndex));
+
                 if (currAction == Action.DRAW) {
-                    currStroke.addPoint(currPointReal);
-                } else if (currAction == Action.PAN) {
-                    Point delta = currPoint.minus(startPanPoint);
-
-                    Point newOffset = delta.plus(startOffset);
-
-                    settings.getOffset().setPos(newOffset);
+                    if (currStroke != null) {
+                        currStroke.addPoint(screenToCanvas(currPoint));
+                    }
+                } else if (currAction == Action.PAN && !scaleDetector.isInProgress()) {
+                    if (startPanPoint != null && startOffset != null) {
+                        Point delta = currPoint.minus(startPanPoint);
+                        settings.getOffset().setPos(delta.plus(startOffset));
+                    }
                 }
-                break;
+                return true;
+            }
+
+            case MotionEvent.ACTION_POINTER_UP: {
+                int pointerId = event.getPointerId(actionIndex);
+                if (pointerId == activePointerId) {
+                    int newPointerIndex = (actionIndex == 0) ? 1 : 0;
+                    activePointerId = event.getPointerId(newPointerIndex);
+                    startPanPoint = new Point(event.getX(newPointerIndex), event.getY(newPointerIndex));
+                    startOffset = settings.getOffset().copy();
+                } else {
+                    int activeIndex = event.findPointerIndex(activePointerId);
+                    if (activeIndex != -1) {
+                        startPanPoint = new Point(event.getX(activeIndex), event.getY(activeIndex));
+                        startOffset = settings.getOffset().copy();
+                    }
+                }
+                return true;
+            }
 
             case MotionEvent.ACTION_UP:
-                break;
+            case MotionEvent.ACTION_CANCEL: {
+                activePointerId = MotionEvent.INVALID_POINTER_ID;
+                startPanPoint = null;
+                startOffset = null;
+                currStroke = null;
+                return true;
+            }
         }
 
         return super.onTouchEvent(event);
+    }
+
+    private Point screenToCanvas(Point p) {
+        return new Point(
+                (p.getX() - settings.getOffset().getX()) / settings.getZoom(),
+                (p.getY() - settings.getOffset().getY()) / settings.getZoom()
+        );
+    }
+
+    private void initScaleDetector(Context context) {
+        scaleDetector = new ScaleGestureDetector(
+                context,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScaleBegin(ScaleGestureDetector detector) {
+                        lastFocus = new Point(detector.getFocusX(), detector.getFocusY());
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onScale(ScaleGestureDetector detector) {
+                        float oldZoom = settings.getZoom();
+
+                        float newZoom = oldZoom * detector.getScaleFactor();
+                        newZoom = Math.max(newZoom, 0.25f);
+                        newZoom = Math.min(newZoom, 4.0f);
+
+                        float scale = newZoom / oldZoom;
+
+                        Point focus = new Point(detector.getFocusX(), detector.getFocusY());
+
+                        Point focusDelta = focus.minus(lastFocus);
+
+                        Point oldOffset = settings.getOffset();
+
+                        Point newOffset = new Point(
+                                focus.getX() - (focus.getX() - oldOffset.getX()) * scale + focusDelta.getX(),
+                                focus.getY() - (focus.getY() - oldOffset.getY()) * scale + focusDelta.getY()
+                        );
+
+                        settings.setOffset(newOffset);
+                        settings.setZoom(newZoom);
+
+                        lastFocus = focus.copy();
+
+                        return true;
+                    }
+                }
+        );
     }
 }

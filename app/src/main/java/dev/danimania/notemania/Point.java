@@ -52,6 +52,10 @@ public class Point {
         return new Point(x - o.getX(), y - o.getY());
     }
 
+    public Point multiply(float factor) {
+        return new Point(x * factor, y * factor);
+    }
+
     public Point copy() {
         return new Point(x, y);
     }
