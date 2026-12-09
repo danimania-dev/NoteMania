@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class Stroke {
@@ -19,6 +20,24 @@ public class Stroke {
         this.color = color;
 
         addPoint(start);
+    }
+
+    public Stroke(List<Point> points, float thicknessDp, int color) {
+        this.points = new ArrayList<>(points);
+        this.thicknessDp = thicknessDp;
+        this.color = color;
+    }
+
+    public List<Point> getPoints() {
+        return Collections.unmodifiableList(points);
+    }
+
+    public float getThicknessDp() {
+        return thicknessDp;
+    }
+
+    public int getColor() {
+        return color;
     }
 
     public void addPoint(Point point) {

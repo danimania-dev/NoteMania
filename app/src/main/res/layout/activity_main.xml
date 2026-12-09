@@ -48,6 +48,17 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal" />
 
+            <ImageButton
+                android:id="@+id/eraser_button"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="4dp"
+                android:background="@null"
+                android:padding="5dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_eraser"
+                app:tint="?attr/colorOnSurface" />
+
             <View
                 android:layout_width="1dp"
                 android:layout_height="22dp"
@@ -56,7 +67,7 @@
 
             <SeekBar
                 android:id="@+id/thickness_seekbar"
-                android:layout_width="96dp"
+                android:layout_width="84dp"
                 android:layout_height="wrap_content" />
 
             <TextView

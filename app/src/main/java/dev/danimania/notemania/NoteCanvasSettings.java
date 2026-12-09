@@ -7,12 +7,19 @@ public class NoteCanvasSettings {
     private Point offset;
     private float zoom;
 
+    private BackgroundMode backgroundMode;
+    private float backgroundCellSizeDp;
+    private boolean eraserEnabled;
+
     public NoteCanvasSettings(int currentColor, float thicknessDp) {
         this.currentColor = currentColor;
         this.thicknessDp = thicknessDp;
 
         this.offset = new Point();
         this.zoom = 1.0f;
+        this.backgroundMode = BackgroundMode.NONE;
+        this.backgroundCellSizeDp = 24.0f;
+        this.eraserEnabled = false;
     }
 
     public int getCurrentColor() {
@@ -31,6 +38,18 @@ public class NoteCanvasSettings {
         return zoom;
     }
 
+    public BackgroundMode getBackgroundMode() {
+        return backgroundMode;
+    }
+
+    public float getBackgroundCellSizeDp() {
+        return backgroundCellSizeDp;
+    }
+
+    public boolean isEraserEnabled() {
+        return eraserEnabled;
+    }
+
     public void setCurrentColor(int currentColor) {
         this.currentColor = currentColor;
     }
@@ -45,5 +64,17 @@ public class NoteCanvasSettings {
 
     public void setZoom(float zoom) {
         this.zoom = zoom;
+    }
+
+    public void setBackgroundMode(BackgroundMode backgroundMode) {
+        this.backgroundMode = backgroundMode != null ? backgroundMode : BackgroundMode.NONE;
+    }
+
+    public void setBackgroundCellSizeDp(float backgroundCellSizeDp) {
+        this.backgroundCellSizeDp = Math.max(4.0f, backgroundCellSizeDp);
+    }
+
+    public void setEraserEnabled(boolean eraserEnabled) {
+        this.eraserEnabled = eraserEnabled;
     }
 }
